@@ -24,6 +24,25 @@ fun loadAudioEntries(credentials: NasCredentials, path: String): List<AudioEntry
             }.toList()
     }
 
+private const val MAX_WORK_COLLECT_DEPTH = 6
+
+/** 作品フォルダ配下の音声ファイルを再帰的に集める（複数フォルダの通し再生用）。 */
+fun collectWorkAudioFiles(credentials: NasCredentials, rootPath: String): List<AudioEntry> {
+    val result = mutableListOf<AudioEntry>()
+    fun walk(path: String, depth: Int) {
+        if (depth > MAX_WORK_COLLECT_DEPTH) return
+        for (entry in loadAudioEntries(credentials, path)) {
+            if (entry.isDirectory) {
+                walk(entry.path, depth + 1)
+            } else {
+                result += entry
+            }
+        }
+    }
+    walk(rootPath, 0)
+    return result.sortedWith { left, right -> compareNaturally(left.path, right.path) }
+}
+
 private const val MAX_AUDIO_AUTO_ADVANCE_DEPTH = 12
 
 /** 単一フォルダだけの階層は自動で潜る（参照実装の挙動を踏襲）。 */

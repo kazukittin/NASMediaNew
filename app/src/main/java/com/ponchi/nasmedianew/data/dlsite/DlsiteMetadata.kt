@@ -61,6 +61,14 @@ fun findDlsiteProductIdInPath(path: String): String? {
     return null
 }
 
+/** ファイルパスから、その作品フォルダ（RJコードを含む最も深い階層）のパスを返す。無ければnull。 */
+fun findWorkRootPath(filePath: String): String? {
+    val segments = filePath.split('\\', '/').filter { it.isNotBlank() }.dropLast(1)
+    val index = segments.indexOfLast { findDlsiteProductId(it) != null }
+    if (index < 0) return null
+    return segments.subList(0, index + 1).joinToString("\\")
+}
+
 suspend fun loadDlsiteWorkInfo(
     context: Context,
     name: String

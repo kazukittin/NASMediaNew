@@ -36,7 +36,9 @@ import com.ponchi.nasmedianew.data.dlsite.WorkFilterState
 import com.ponchi.nasmedianew.data.dlsite.filterOptions
 import com.ponchi.nasmedianew.data.dlsite.findDlsiteProductId
 import com.ponchi.nasmedianew.data.dlsite.findDlsiteProductIdInPath
+import com.ponchi.nasmedianew.data.dlsite.findWorkRootPath
 import com.ponchi.nasmedianew.data.dlsite.loadDlsiteWorkInfoForPath
+import com.ponchi.nasmedianew.data.smb.collectWorkAudioFiles
 import com.ponchi.nasmedianew.ui.components.DlsiteCoverImage
 import com.ponchi.nasmedianew.ui.components.DlsiteFilterBar
 import com.ponchi.nasmedianew.ui.components.DlsiteFilterDialog
@@ -51,7 +53,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Voice共有のフォルダ階層ブラウズ。
- * ファイルをタップすると、そのフォルダ内の全ファイルをキューとして再生画面を開く。
+ * ファイルをタップすると、作品フォルダ（RJコードのある階層）配下の全ファイルを
+ * キューとして再生画面を開く（複数フォルダの通し再生）。作品外はそのフォルダ内のみ。
  * 同じフォルダ・同じトラックの保存済みキューがあれば、その位置から再開する。
  */
 @Composable
@@ -105,10 +108,39 @@ fun AudioBrowserScreen(
     }
 
     fun openFile(entry: AudioEntry) {
-        val files = entries.orEmpty().filterNot { it.isDirectory }
-        val index = files.indexOf(entry)
-        if (index < 0) return
         scope.launch {
+            val workRoot = findWorkRootPath(entry.path)
+            if (workRoot != null) {
+                // 作品フォルダ配下の全ファイルを集めて通し再生する
+                val files = withContext(Dispatchers.IO) {
+                    runCatching { collectWorkAudioFiles(credentials, workRoot) }
+                        .getOrDefault(emptyList())
+                }
+                val index = files.indexOfFirst { it.path == entry.path }
+                if (index < 0) return@launch
+                val resume = progressStore.audioResume(workRoot)
+                val resumePosition = if (
+                    resume != null &&
+                    resume.trackPath == entry.path &&
+                    resume.trackIndex == index
+                ) {
+                    resume.positionMs
+                } else {
+                    0L
+                }
+                onOpenPlaylist(
+                    AudioPlaylist(
+                        folderPath = workRoot,
+                        paths = files.map { it.path },
+                        initialIndex = index,
+                        resumePositionMs = resumePosition
+                    )
+                )
+                return@launch
+            }
+            val files = entries.orEmpty().filterNot { it.isDirectory }
+            val index = files.indexOf(entry)
+            if (index < 0) return@launch
             val resume = progressStore.audioResume(currentPath)
             val resumePosition = if (
                 resume != null &&
