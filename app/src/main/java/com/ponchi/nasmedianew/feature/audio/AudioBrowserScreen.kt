@@ -106,13 +106,17 @@ fun AudioBrowserScreen(
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(16.dp)
         )
+        // LazyColumnの内容ラムダは遅れて実行されることがあるため、
+        // 状態をローカルに確定させてから渡す（entries!! の遅延評価でNPEになる事故の対策）
+        val currentEntries = entries
+        val currentError = errorMessage
         when {
-            errorMessage != null -> ErrorState(
-                message = errorMessage!!,
+            currentError != null -> ErrorState(
+                message = currentError,
                 onRetry = { reloadKey++ }
             )
-            entries == null -> LoadingState("フォルダを読み込み中…")
-            entries!!.isEmpty() -> EmptyState(
+            currentEntries == null -> LoadingState("フォルダを読み込み中…")
+            currentEntries.isEmpty() -> EmptyState(
                 message = "このフォルダには音声ファイルがありません",
                 onRetry = { reloadKey++ }
             )
@@ -128,7 +132,7 @@ fun AudioBrowserScreen(
                         }
                     }
                 }
-                items(entries!!) { entry ->
+                items(currentEntries) { entry ->
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .clickable {

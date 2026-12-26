@@ -110,18 +110,21 @@ fun MangaListScreen(
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(16.dp)
         )
+        // LazyColumnの内容ラムダは遅れて実行されることがあるため、状態をローカルに確定させてから渡す
+        val currentZipNames = zipNames
+        val currentError = errorMessage
         when {
-            errorMessage != null -> ErrorState(
-                message = errorMessage!!,
+            currentError != null -> ErrorState(
+                message = currentError,
                 onRetry = { reloadKey++ }
             )
-            zipNames == null -> LoadingState("ZIP一覧を読み込み中…")
-            zipNames!!.isEmpty() -> EmptyState(
+            currentZipNames == null -> LoadingState("ZIP一覧を読み込み中…")
+            currentZipNames.isEmpty() -> EmptyState(
                 message = "Manga共有にZIPがありません",
                 onRetry = { reloadKey++ }
             )
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(zipNames!!) { zipName ->
+                items(currentZipNames) { zipName ->
                     val cached = remember(zipName, downloadName) {
                         isMangaCached(context.cacheDir, zipName)
                     }
