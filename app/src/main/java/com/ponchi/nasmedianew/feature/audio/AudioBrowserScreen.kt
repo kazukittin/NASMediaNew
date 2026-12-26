@@ -34,15 +34,16 @@ import com.ponchi.nasmedianew.data.dlsite.DlsiteWorkInfo
 import com.ponchi.nasmedianew.data.dlsite.FilterCategory
 import com.ponchi.nasmedianew.data.dlsite.WorkFilterState
 import com.ponchi.nasmedianew.data.dlsite.filterOptions
-import com.ponchi.nasmedianew.data.dlsite.findDlsiteProductId
-import com.ponchi.nasmedianew.data.dlsite.loadDlsiteWorkInfo
-import com.ponchi.nasmedianew.ui.components.DlsiteCoverThumb
+import com.ponchi.nasmedianew.data.dlsite.findDlsiteProductIdInPath
+import com.ponchi.nasmedianew.data.dlsite.loadDlsiteWorkInfoForPath
+import com.ponchi.nasmedianew.ui.components.DlsiteCoverImage
 import com.ponchi.nasmedianew.ui.components.DlsiteFilterBar
 import com.ponchi.nasmedianew.ui.components.DlsiteFilterDialog
 import com.ponchi.nasmedianew.ui.components.EmptyState
+import com.ponchi.nasmedianew.ui.components.rememberDlsiteCoverBitmap
+import com.ponchi.nasmedianew.ui.components.rememberDlsiteWorkInfoForPath
 import com.ponchi.nasmedianew.ui.components.ErrorState
 import com.ponchi.nasmedianew.ui.components.LoadingState
-import com.ponchi.nasmedianew.ui.components.rememberDlsiteWorkInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,10 +91,10 @@ fun AudioBrowserScreen(
     LaunchedEffect(entries) {
         val list = entries ?: return@LaunchedEffect
         for (entry in list) {
-            if (!entry.isDirectory || entry.name in workInfos) continue
-            if (findDlsiteProductId(entry.name) == null) continue
-            runCatching { loadDlsiteWorkInfo(context, entry.name) }.getOrNull()?.let { info ->
-                workInfos = workInfos + (entry.name to info)
+            if (!entry.isDirectory || entry.path in workInfos) continue
+            if (findDlsiteProductIdInPath(entry.path) == null) continue
+            runCatching { loadDlsiteWorkInfoForPath(context, entry.path) }.getOrNull()?.let { info ->
+                workInfos = workInfos + (entry.path to info)
             }
         }
     }
@@ -157,7 +158,7 @@ fun AudioBrowserScreen(
             )
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                 val visibleEntries = currentEntries.filter { entry ->
-                    !entry.isDirectory || filterState.matches(workInfos[entry.name])
+                    !entry.isDirectory || filterState.matches(workInfos[entry.path])
                 }
                 if (currentPath.isNotEmpty()) {
                     item {
@@ -171,8 +172,9 @@ fun AudioBrowserScreen(
                     }
                 }
                 items(visibleEntries) { entry ->
-                    // スロット再利用時の呼び出し不整合を避けるため無条件に呼ぶ（ファイル名は通常RJを含まず即null）
-                    val workInfo = rememberDlsiteWorkInfo(entry.name)
+                    // スロット再利用時の呼び出し不整合を避けるため無条件に呼ぶ（RJが無ければ即null）
+                    val workInfo = rememberDlsiteWorkInfoForPath(entry.path)
+                    val coverBitmap = rememberDlsiteCoverBitmap(workInfo)
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .clickable {
@@ -186,7 +188,7 @@ fun AudioBrowserScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (entry.isDirectory) {
-                            DlsiteCoverThumb(name = entry.name)
+                            DlsiteCoverImage(bitmap = coverBitmap, size = 54.dp)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     workInfo?.title ?: entry.name,

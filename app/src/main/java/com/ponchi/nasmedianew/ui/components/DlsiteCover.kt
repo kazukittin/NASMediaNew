@@ -22,8 +22,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ponchi.nasmedianew.data.dlsite.DlsiteWorkInfo
 import com.ponchi.nasmedianew.data.dlsite.findDlsiteProductId
+import com.ponchi.nasmedianew.data.dlsite.findDlsiteProductIdInPath
 import com.ponchi.nasmedianew.data.dlsite.loadDlsiteCoverBitmap
 import com.ponchi.nasmedianew.data.dlsite.loadDlsiteWorkInfo
+import com.ponchi.nasmedianew.data.dlsite.loadDlsiteWorkInfoForPath
 
 /** 名前（ファイル名・フォルダ名）からDLsite作品情報を非同期で読み込む。RJコードが無ければ null のまま。 */
 @Composable
@@ -33,6 +35,21 @@ fun rememberDlsiteWorkInfo(name: String): DlsiteWorkInfo? {
     LaunchedEffect(name) {
         info = if (findDlsiteProductId(name) != null) {
             runCatching { loadDlsiteWorkInfo(context, name) }.getOrNull()
+        } else {
+            null
+        }
+    }
+    return info
+}
+
+/** SMBパスから作品情報を読み込む。末尾フォルダにRJが無ければ親フォルダをさかのぼる。 */
+@Composable
+fun rememberDlsiteWorkInfoForPath(path: String): DlsiteWorkInfo? {
+    val context = LocalContext.current
+    var info by remember(path) { mutableStateOf<DlsiteWorkInfo?>(null) }
+    LaunchedEffect(path) {
+        info = if (findDlsiteProductIdInPath(path) != null) {
+            runCatching { loadDlsiteWorkInfoForPath(context, path) }.getOrNull()
         } else {
             null
         }

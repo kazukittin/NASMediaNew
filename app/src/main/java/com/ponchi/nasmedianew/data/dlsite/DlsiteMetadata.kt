@@ -34,14 +34,54 @@ private val DLSITE_PRODUCT_ID = Regex("(?i)(?<![A-Z0-9])RJ\\d{6,8}(?!\\d)")
 private const val DLSITE_CACHE_PREFERENCES = "dlsite_work_metadata"
 private const val DLSITE_CACHE_MAX_AGE_MILLIS = 30L * 24L * 60L * 60L * 1_000L
 
+/** 全角英数字を半角に寄せる（ＲＪ１２３４５６ のような表記ゆれ対策）。 */
+private fun normalizeHalfWidth(text: String): String =
+    text.map { ch ->
+        when (ch) {
+            in 'Ａ'..'Ｚ' -> (ch.code - 'Ａ'.code + 'A'.code).toChar()
+            in 'ａ'..'ｚ' -> (ch.code - 'ａ'.code + 'a'.code).toChar()
+            in '０'..'９' -> (ch.code - '０'.code + '0'.code).toChar()
+            else -> ch
+        }
+    }.joinToString("")
+
 fun findDlsiteProductId(text: String): String? =
-    DLSITE_PRODUCT_ID.find(text)?.value?.uppercase()
+    DLSITE_PRODUCT_ID.find(normalizeHalfWidth(text))?.value?.uppercase()
+
+/**
+ * SMBパス全体からRJコードを探す。末尾のフォルダ名に無ければ親フォルダをさかのぼる。
+ * 例: 「RJ391174→WAV（MP3）」フォルダの中や、その配下のWAVフォルダからでも
+ * 作品フォルダのRJコードを拾えるようにするため。
+ */
+fun findDlsiteProductIdInPath(path: String): String? {
+    val segments = path.split('\\', '/').filter { it.isNotBlank() }
+    for (segment in segments.asReversed()) {
+        findDlsiteProductId(segment)?.let { return it }
+    }
+    return null
+}
 
 suspend fun loadDlsiteWorkInfo(
     context: Context,
     name: String
+): DlsiteWorkInfo? {
+    val productId = findDlsiteProductId(name) ?: return null
+    return loadDlsiteWorkInfoById(context, productId)
+}
+
+/** パス（フォルダ階層）からRJコードを解決して作品情報を読み込む。 */
+suspend fun loadDlsiteWorkInfoForPath(
+    context: Context,
+    path: String
+): DlsiteWorkInfo? {
+    val productId = findDlsiteProductIdInPath(path) ?: return null
+    return loadDlsiteWorkInfoById(context, productId)
+}
+
+private suspend fun loadDlsiteWorkInfoById(
+    context: Context,
+    productId: String
 ): DlsiteWorkInfo? = withContext(Dispatchers.IO) {
-    val productId = findDlsiteProductId(name) ?: return@withContext null
     val preferences = context.getSharedPreferences(
         DLSITE_CACHE_PREFERENCES,
         Context.MODE_PRIVATE

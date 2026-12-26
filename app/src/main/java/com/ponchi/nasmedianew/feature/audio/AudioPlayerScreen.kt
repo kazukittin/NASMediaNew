@@ -52,7 +52,7 @@ import com.ponchi.nasmedianew.playback.AudioPlaybackService
 import com.ponchi.nasmedianew.ui.components.DlsiteCoverImage
 import com.ponchi.nasmedianew.ui.components.formatPlaybackTime
 import com.ponchi.nasmedianew.ui.components.rememberDlsiteCoverBitmap
-import com.ponchi.nasmedianew.ui.components.rememberDlsiteWorkInfo
+import com.ponchi.nasmedianew.ui.components.rememberDlsiteWorkInfoForPath
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -190,8 +190,7 @@ fun AudioPlayerScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val folderName = playlist.folderPath.substringAfterLast('\\')
-            val workInfo = rememberDlsiteWorkInfo(folderName)
+            val workInfo = rememberDlsiteWorkInfoForPath(playlist.folderPath)
             val coverBitmap = rememberDlsiteCoverBitmap(workInfo)
             if (coverBitmap != null) {
                 DlsiteCoverImage(bitmap = coverBitmap, size = 180.dp)
