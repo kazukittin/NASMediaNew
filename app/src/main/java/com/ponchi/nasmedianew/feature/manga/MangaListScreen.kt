@@ -31,7 +31,15 @@ import com.ponchi.nasmedianew.data.smb.classifyNasConnectionError
 import com.ponchi.nasmedianew.data.smb.downloadAndOpenManga
 import com.ponchi.nasmedianew.data.smb.isMangaCached
 import com.ponchi.nasmedianew.data.smb.loadMangaZipNames
+import com.ponchi.nasmedianew.data.dlsite.DlsiteWorkInfo
+import com.ponchi.nasmedianew.data.dlsite.FilterCategory
+import com.ponchi.nasmedianew.data.dlsite.WorkFilterState
+import com.ponchi.nasmedianew.data.dlsite.filterOptions
+import com.ponchi.nasmedianew.data.dlsite.findDlsiteProductId
+import com.ponchi.nasmedianew.data.dlsite.loadDlsiteWorkInfo
 import com.ponchi.nasmedianew.ui.components.DlsiteCoverThumb
+import com.ponchi.nasmedianew.ui.components.DlsiteFilterBar
+import com.ponchi.nasmedianew.ui.components.DlsiteFilterDialog
 import com.ponchi.nasmedianew.ui.components.EmptyState
 import com.ponchi.nasmedianew.ui.components.ErrorState
 import com.ponchi.nasmedianew.ui.components.LoadingState
@@ -61,6 +69,20 @@ fun MangaListScreen(
     var downloadPercent by remember { mutableStateOf(-1) }
     var downloadControl by remember { mutableStateOf<DownloadControl?>(null) }
     var downloadError by remember { mutableStateOf<String?>(null) }
+    var workInfos by remember { mutableStateOf<Map<String, DlsiteWorkInfo>>(emptyMap()) }
+    var filterState by remember { mutableStateOf(WorkFilterState()) }
+    var dialogCategory by remember { mutableStateOf<FilterCategory?>(null) }
+
+    // 絞り込み用に、全作品のDLsite情報を裏で読み込む（キャッシュが効くので2回目以降は速い）
+    LaunchedEffect(zipNames) {
+        val names = zipNames ?: return@LaunchedEffect
+        for (name in names) {
+            if (name in workInfos || findDlsiteProductId(name) == null) continue
+            runCatching { loadDlsiteWorkInfo(context, name) }.getOrNull()?.let { info ->
+                workInfos = workInfos + (name to info)
+            }
+        }
+    }
 
     LaunchedEffect(reloadKey) {
         zipNames = null
@@ -113,6 +135,13 @@ fun MangaListScreen(
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(16.dp)
         )
+        if (zipNames != null) {
+            DlsiteFilterBar(
+                state = filterState,
+                onCategoryClick = { dialogCategory = it },
+                onClear = { filterState = WorkFilterState() }
+            )
+        }
         // LazyColumnの内容ラムダは遅れて実行されることがあるため、状態をローカルに確定させてから渡す
         val currentZipNames = zipNames
         val currentError = errorMessage
@@ -126,8 +155,18 @@ fun MangaListScreen(
                 message = "Manga共有にZIPがありません",
                 onRetry = { reloadKey++ }
             )
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(currentZipNames) { zipName ->
+            else -> {
+                val filteredNames = currentZipNames.filter {
+                    filterState.matches(workInfos[it])
+                }
+                if (filteredNames.isEmpty()) {
+                    EmptyState(
+                        message = "条件に合う作品がありません",
+                        onRetry = { filterState = WorkFilterState() }
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        items(filteredNames) { zipName ->
                     val cached = remember(zipName, downloadName) {
                         isMangaCached(context.cacheDir, zipName)
                     }
@@ -161,10 +200,12 @@ fun MangaListScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
+                        }
                     }
                 }
             }
         }
+    }
     }
 
     if (downloadName != null) {
@@ -199,6 +240,30 @@ fun MangaListScreen(
             text = { Text(downloadError!!) },
             confirmButton = {
                 TextButton(onClick = { downloadError = null }) { Text("閉じる") }
+            }
+        )
+    }
+
+    dialogCategory?.let { category ->
+        DlsiteFilterDialog(
+            category = category,
+            options = filterOptions(workInfos.values, category),
+            initialSelected = when (category) {
+                FilterCategory.GENRE -> filterState.genres
+                FilterCategory.CIRCLE -> filterState.circles
+                FilterCategory.PERSON -> filterState.people
+                FilterCategory.YEAR -> filterState.years
+            },
+            genreOr = filterState.genreOr,
+            onDismiss = { dialogCategory = null },
+            onApply = { selected, orMode ->
+                filterState = when (category) {
+                    FilterCategory.GENRE -> filterState.copy(genres = selected, genreOr = orMode)
+                    FilterCategory.CIRCLE -> filterState.copy(circles = selected)
+                    FilterCategory.PERSON -> filterState.copy(people = selected)
+                    FilterCategory.YEAR -> filterState.copy(years = selected)
+                }
+                dialogCategory = null
             }
         )
     }
