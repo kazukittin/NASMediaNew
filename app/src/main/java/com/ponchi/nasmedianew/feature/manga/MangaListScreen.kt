@@ -31,9 +31,11 @@ import com.ponchi.nasmedianew.data.smb.classifyNasConnectionError
 import com.ponchi.nasmedianew.data.smb.downloadAndOpenManga
 import com.ponchi.nasmedianew.data.smb.isMangaCached
 import com.ponchi.nasmedianew.data.smb.loadMangaZipNames
+import com.ponchi.nasmedianew.ui.components.DlsiteCoverThumb
 import com.ponchi.nasmedianew.ui.components.EmptyState
 import com.ponchi.nasmedianew.ui.components.ErrorState
 import com.ponchi.nasmedianew.ui.components.LoadingState
+import com.ponchi.nasmedianew.ui.components.rememberDlsiteWorkInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,7 +43,8 @@ import java.io.File as LocalFile
 
 /**
  * マンガ一覧（第1弾: 検索なし）。タップでダウンロード（進捗表示・キャンセル可）し、
- * 完了したら onOpenBook でリーダーを開く。表紙サムネイルは第1弾では未実装（TODO）。
+ * 完了したら onOpenBook でリーダーを開く。RJコードがある作品はDLsiteの表紙と
+ * 作品名・サークル名を表示する。
  */
 @Composable
 fun MangaListScreen(
@@ -128,18 +131,29 @@ fun MangaListScreen(
                     val cached = remember(zipName, downloadName) {
                         isMangaCached(context.cacheDir, zipName)
                     }
+                    val workInfo = rememberDlsiteWorkInfo(zipName)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { openZip(zipName) }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            zipName.removeSuffix(".zip").removeSuffix(".ZIP"),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f)
-                        )
+                        DlsiteCoverThumb(name = zipName)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                workInfo?.title
+                                    ?: zipName.removeSuffix(".zip").removeSuffix(".ZIP"),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            if (workInfo != null && workInfo.circleName.isNotBlank()) {
+                                Text(
+                                    workInfo.circleName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         if (cached) {
                             Text(
                                 "キャッシュ済み",

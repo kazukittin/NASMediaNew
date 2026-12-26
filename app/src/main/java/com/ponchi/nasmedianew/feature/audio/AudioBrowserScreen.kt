@@ -2,6 +2,7 @@ package com.ponchi.nasmedianew.feature.audio
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,9 +29,11 @@ import com.ponchi.nasmedianew.data.smb.NasCredentials
 import com.ponchi.nasmedianew.data.smb.classifyNasConnectionError
 import com.ponchi.nasmedianew.data.smb.parentSmbPath
 import com.ponchi.nasmedianew.data.smb.resolveAudioDirectory
+import com.ponchi.nasmedianew.ui.components.DlsiteCoverThumb
 import com.ponchi.nasmedianew.ui.components.EmptyState
 import com.ponchi.nasmedianew.ui.components.ErrorState
 import com.ponchi.nasmedianew.ui.components.LoadingState
+import com.ponchi.nasmedianew.ui.components.rememberDlsiteWorkInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -133,6 +136,8 @@ fun AudioBrowserScreen(
                     }
                 }
                 items(currentEntries) { entry ->
+                    // スロット再利用時の呼び出し不整合を避けるため無条件に呼ぶ（ファイル名は通常RJを含まず即null）
+                    val workInfo = rememberDlsiteWorkInfo(entry.name)
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .clickable {
@@ -142,12 +147,30 @@ fun AudioBrowserScreen(
                                     openFile(entry)
                                 }
                             }
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            if (entry.isDirectory) "📁 ${entry.name}" else "♪ ${entry.name}",
-                            style = MaterialTheme.typography.bodyLarge
-                        )
+                        if (entry.isDirectory) {
+                            DlsiteCoverThumb(name = entry.name)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    workInfo?.title ?: entry.name,
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                if (workInfo != null && workInfo.circleName.isNotBlank()) {
+                                    Text(
+                                        workInfo.circleName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        } else {
+                            Text(
+                                "♪ ${entry.name}",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
                     }
                 }
             }

@@ -49,7 +49,10 @@ import com.ponchi.nasmedianew.data.smb.fileNameOf
 import com.ponchi.nasmedianew.playback.AudioPlaybackRequest
 import com.ponchi.nasmedianew.playback.AudioPlaybackRequestStore
 import com.ponchi.nasmedianew.playback.AudioPlaybackService
+import com.ponchi.nasmedianew.ui.components.DlsiteCoverImage
 import com.ponchi.nasmedianew.ui.components.formatPlaybackTime
+import com.ponchi.nasmedianew.ui.components.rememberDlsiteCoverBitmap
+import com.ponchi.nasmedianew.ui.components.rememberDlsiteWorkInfo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -57,7 +60,8 @@ import kotlinx.coroutines.launch
  * 音声再生画面。MediaController 経由で AudioPlaybackService（MediaSession）を操作する。
  * 機能: 再生/一時停止、±15秒、次/前、シーク、再生速度（フォルダ別に保存）、
  * スリープタイマー（10/20/30/60分、終了30秒前からフェードアウト）、
- * 再生位置の定期保存（フォルダごとの途中再開用）。ジャケット表示としおりは第1弾では未実装。
+ * 再生位置の定期保存（フォルダごとの途中再開用）。フォルダ名にRJコードがあれば
+ * DLsiteのジャケットと作品名も表示する。しおりは未実装。
  */
 @Composable
 fun AudioPlayerScreen(
@@ -186,6 +190,22 @@ fun AudioPlayerScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            val folderName = playlist.folderPath.substringAfterLast('\\')
+            val workInfo = rememberDlsiteWorkInfo(folderName)
+            val coverBitmap = rememberDlsiteCoverBitmap(workInfo)
+            if (coverBitmap != null) {
+                DlsiteCoverImage(bitmap = coverBitmap, size = 180.dp)
+            }
+            if (workInfo != null) {
+                Text(workInfo.title, style = MaterialTheme.typography.titleMedium)
+                if (workInfo.circleName.isNotBlank()) {
+                    Text(
+                        workInfo.circleName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Text(
                 playlist.paths.getOrNull(currentIndex)?.let { fileNameOf(it) }.orEmpty(),
                 style = MaterialTheme.typography.titleLarge
