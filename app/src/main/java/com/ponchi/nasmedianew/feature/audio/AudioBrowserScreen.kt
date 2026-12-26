@@ -189,15 +189,22 @@ fun AudioBrowserScreen(
                 message = "このフォルダには音声ファイルがありません",
                 onRetry = { reloadKey++ }
             )
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+            else -> {
+                // LazyColumnのcontentラムダ内ではsnapshot stateを読まない。
+                // item providerがスナップショット適用中にcontentを再実行したとき、
+                // 状態変化の途中の値に当たって落ちる事故が起きるため、ここで確定させる。
+                val currentFilter = filterState
+                val currentWorkInfos = workInfos
+                val currentPathSnapshot = currentPath
                 val visibleEntries = currentEntries.filter { entry ->
-                    !entry.isDirectory || filterState.matches(workInfos[entry.path])
+                    !entry.isDirectory || currentFilter.matches(currentWorkInfos[entry.path])
                 }
-                if (currentPath.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                if (currentPathSnapshot.isNotEmpty()) {
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth()
-                                .clickable { currentPath = parentSmbPath(currentPath) }
+                                .clickable { currentPath = parentSmbPath(currentPathSnapshot) }
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
                             Text("← 上のフォルダへ", style = MaterialTheme.typography.bodyLarge)
@@ -250,6 +257,7 @@ fun AudioBrowserScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
