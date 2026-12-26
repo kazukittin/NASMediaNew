@@ -34,6 +34,7 @@ import com.ponchi.nasmedianew.data.dlsite.DlsiteWorkInfo
 import com.ponchi.nasmedianew.data.dlsite.FilterCategory
 import com.ponchi.nasmedianew.data.dlsite.WorkFilterState
 import com.ponchi.nasmedianew.data.dlsite.filterOptions
+import com.ponchi.nasmedianew.data.dlsite.findDlsiteProductId
 import com.ponchi.nasmedianew.data.dlsite.findDlsiteProductIdInPath
 import com.ponchi.nasmedianew.data.dlsite.loadDlsiteWorkInfoForPath
 import com.ponchi.nasmedianew.ui.components.DlsiteCoverImage
@@ -190,13 +191,20 @@ fun AudioBrowserScreen(
                         if (entry.isDirectory) {
                             DlsiteCoverImage(bitmap = coverBitmap, size = 54.dp)
                             Column(modifier = Modifier.weight(1f)) {
+                                // 自分の名前にRJが無い配下フォルダ（WAV等）はフォルダ名を主表示にし、
+                                // 作品名はサブに出す（全部同じ作品名になって見分けがつかなくなるため）
+                                val ownHasId = findDlsiteProductId(entry.name) != null
                                 Text(
-                                    workInfo?.title ?: entry.name,
+                                    if (ownHasId) workInfo?.title ?: entry.name else entry.name,
                                     style = MaterialTheme.typography.bodyLarge
                                 )
-                                if (workInfo != null && workInfo.circleName.isNotBlank()) {
+                                val subText = listOfNotNull(
+                                    if (!ownHasId) workInfo?.title else null,
+                                    workInfo?.circleName?.ifBlank { null }
+                                ).joinToString(" / ")
+                                if (subText.isNotBlank()) {
                                     Text(
-                                        workInfo.circleName,
+                                        subText,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
